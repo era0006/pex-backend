@@ -14,16 +14,13 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
-// ========== MIDDLEWARE ==========
 app.use(cors());
 app.use(express.json());
 
-// ========== MONGODB ==========
 mongoose.connect(process.env.MONGODB_URI)
     .then(() => console.log('✅ MongoDB connected'))
     .catch(err => console.error('❌ MongoDB error:', err));
 
-// ========== AUTH MIDDLEWARE ==========
 const authMiddleware = (req, res, next) => {
     const token = req.headers.authorization?.split(' ')[1];
     if (!token) {
@@ -38,9 +35,7 @@ const authMiddleware = (req, res, next) => {
     }
 };
 
-// ========== REST API ==========
 
-// REGISTER
 app.post('/api/register', async (req, res) => {
     try {
         const { username, password } = req.body;
@@ -67,7 +62,6 @@ app.post('/api/register', async (req, res) => {
             ownerName: username
         });
         
-        
         const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '24h' });
         
         res.json({ token, user: { id: user._id, username: user.username, balance: user.balance } });
@@ -76,7 +70,6 @@ app.post('/api/register', async (req, res) => {
     }
 });
 
-// LOGIN
 app.post('/api/login', async (req, res) => {
     try {
         const { username, password } = req.body;
@@ -99,7 +92,6 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
-// GET ALL STOCKS
 app.get('/api/stocks', async (req, res) => {
     try {
         const stocks = await Stock.find();
@@ -109,7 +101,6 @@ app.get('/api/stocks', async (req, res) => {
     }
 });
 
-// UPDATE STOCK PRICE (только владелец)
 app.put('/api/stocks/:ticker', authMiddleware, async (req, res) => {
     try {
         const { ticker } = req.params;
@@ -127,7 +118,6 @@ app.put('/api/stocks/:ticker', authMiddleware, async (req, res) => {
         stock.price = price;
         await stock.save();
         
-        // BROADCAST всем подключенным WebSocket клиентам
         const message = JSON.stringify({
             type: 'TICKER_UPDATE',
             payload: { ticker: stock.ticker, price: stock.price }
@@ -145,7 +135,6 @@ app.put('/api/stocks/:ticker', authMiddleware, async (req, res) => {
     }
 });
 
-// BUY STOCK
 app.post('/api/buy', authMiddleware, async (req, res) => {
     try {
         const { ticker, shares } = req.body;
@@ -179,7 +168,6 @@ app.post('/api/buy', authMiddleware, async (req, res) => {
     }
 });
 
-// SELL STOCK
 app.post('/api/sell', authMiddleware, async (req, res) => {
     try {
         const { ticker, shares } = req.body;
@@ -212,9 +200,7 @@ app.post('/api/sell', authMiddleware, async (req, res) => {
     }
 });
 
-// ========== WEBSOCKET (Секретный Handshake с JWT) ==========
 wss.on('connection', (ws, req) => {
-    // Извлекаем токен из Sec-WebSocket-Protocol
     const protocol = req.headers['sec-websocket-protocol'];
     let token = null;
     
@@ -247,7 +233,6 @@ wss.on('connection', (ws, req) => {
     });
 });
 
-// ========== START SERVER ==========
 const PORT = process.env.PORT || 4000;
 server.listen(PORT, () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
